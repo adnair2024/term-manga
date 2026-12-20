@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -78,5 +79,43 @@ func TestCBZBoundsPagesAhead(t *testing.T) {
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPageExt(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n0000")
+	cases := []struct {
+		url  string
+		data []byte
+		want string
+	}{
+		{"https://x/a.png", nil, ".png"},
+		{"https://x/b.jpeg?t=1", nil, ".jpeg"},
+		{"https://x/c", png, ".png"},
+		{"https://x/d?id=4", []byte("???"), ".jpg"},
+	}
+	for _, c := range cases {
+		if got := pageExt(c.url, c.data); got != c.want {
+			t.Errorf("pageExt(%q) = %q, want %q", c.url, got, c.want)
+		}
+	}
+}
+
+// A blocked image link that returns a 200 HTML page must fail the chapter
+// instead of being saved as a page.
+func TestCBZRejectsHTMLPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<!DOCTYPE html><html><body>Access denied</body></html>"))
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	dest := filepath.Join(t.TempDir(), "x.cbz")
+	err := CBZ(ctx, dest, []string{srv.URL + "/a.jpg"}, "", nil)
+	if err == nil || !strings.Contains(err.Error(), "HTML") {
+		t.Fatalf("err = %v, want an HTML page error", err)
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Fatal("wrote a .cbz from an HTML page")
 	}
 }
