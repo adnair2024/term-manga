@@ -29,7 +29,10 @@ Download-only use needs none of the external tools. They are checked when you pr
 ## Build and run
 
 ```bash
-# run directly
+# install the latest version into $(go env GOPATH)/bin
+go install github.com/adnair2024/term-manga/cmd/mangapipeline@latest
+
+# or run from a clone
 go run ./cmd/mangapipeline
 
 # or build a binary
@@ -56,10 +59,12 @@ The app has four screens.
 | Search   | `enter`            | Search                                                        |
 | Search   | `esc`              | Quit                                                          |
 | Results  | `↑`/`↓` or `k`/`j` | Move                                                          |
+| Results  | `g`/`G` or `home`/`end` | Jump to the first or last result                         |
 | Results  | `enter`            | Open chapter list                                             |
 | Results  | `esc` or `q`       | Back to search                                                |
 | Chapters | `↑`/`↓` or `k`/`j` | Move                                                          |
 | Chapters | `pgup`/`pgdn`      | Move 10 chapters                                              |
+| Chapters | `g`/`G` or `home`/`end` | Jump to the first or last chapter                        |
 | Chapters | `space`            | Select or deselect a chapter                                  |
 | Chapters | `f`                | Select the chapter under the cursor and every chapter after it |
 | Chapters | `a`                | Select all, or clear the selection if all are selected        |

@@ -16,11 +16,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ashwinnair/term-manga/internal/download"
-	"github.com/ashwinnair/term-manga/internal/mangadex"
-	"github.com/ashwinnair/term-manga/internal/mangapill"
-	"github.com/ashwinnair/term-manga/internal/pipeline"
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/download"
+	"github.com/adnair2024/term-manga/internal/mangadex"
+	"github.com/adnair2024/term-manga/internal/mangapill"
+	"github.com/adnair2024/term-manga/internal/pipeline"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 type screen int
@@ -72,9 +72,10 @@ type Model struct {
 	width   int
 	height  int
 
-	results []source.Manga
-	cursor  int
-	manga   source.Manga
+	results   []source.Manga
+	cursor    int
+	resultIdx int // results row the chapter list was opened from
+	manga     source.Manga
 
 	chapters []source.Chapter
 	selected map[int]bool
@@ -104,7 +105,7 @@ func New() (Model, error) {
 		return Model{}, err
 	}
 	ti := textinput.New()
-	ti.Placeholder = "search MangaDex..."
+	ti.Placeholder = "search MangaDex and Mangapill..."
 	ti.Focus()
 	ti.CharLimit = 100
 	ti.Width = 40
@@ -264,8 +265,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-1)
 		case "down", "j":
 			m.cursor = min(len(m.results)-1, m.cursor+1)
+		case "home", "g":
+			m.cursor = 0
+		case "end", "G":
+			m.cursor = len(m.results) - 1
 		case "enter":
-			m.manga = m.results[m.cursor]
+			m.manga, m.resultIdx = m.results[m.cursor], m.cursor
 			m.loading, m.err = true, nil
 			return m, m.chaptersCmd(m.manga)
 		case "esc", "q":
@@ -282,8 +287,18 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-10)
 		case "pgdown":
 			m.cursor = min(len(m.chapters)-1, m.cursor+10)
+		case "home", "g":
+			m.cursor = 0
+		case "end", "G":
+			m.cursor = len(m.chapters) - 1
 		case " ":
-			m.selected[m.cursor] = !m.selected[m.cursor]
+			// Delete rather than store false, so len(m.selected) stays the
+			// number of selected chapters (the header and "a" rely on it).
+			if m.selected[m.cursor] {
+				delete(m.selected, m.cursor)
+			} else {
+				m.selected[m.cursor] = true
+			}
 		case "f": // select from the cursor to the last chapter
 			for i := m.cursor; i < len(m.chapters); i++ {
 				m.selected[i] = true
@@ -318,7 +333,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			dl := m.downloadCmd()
 			return m, dl
 		case "esc", "q":
-			m.screen, m.cursor, m.err = screenResults, 0, nil
+			// Return to the series that was opened, not the top of the list.
+			m.screen, m.cursor, m.err = screenResults, m.resultIdx, nil
 		}
 
 	case screenDownload:
@@ -495,7 +511,7 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString(m.spin.View() + " searching...\n")
 		}
-		b.WriteString(dimStyle.Render("enter search • esc quit"))
+		b.WriteString(m.help("enter search • esc quit"))
 
 	case screenResults:
 		b.WriteString(fmt.Sprintf("Results (%d)\n\n", len(m.results)))
@@ -511,7 +527,7 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString("\n" + m.spin.View() + " loading chapters...\n")
 		}
-		b.WriteString("\n" + dimStyle.Render("↑/↓ move • enter chapters • esc back"))
+		b.WriteString("\n" + m.help("↑/↓ move • enter chapters • esc back"))
 
 	case screenChapters:
 		b.WriteString(fmt.Sprintf("%s — %d chapters, %d selected\n\n", m.manga.Title, len(m.chapters), len(m.selected)))
@@ -531,7 +547,7 @@ func (m Model) View() string {
 			}
 			b.WriteString(row(i == m.cursor, mark, line))
 		}
-		b.WriteString("\n" + dimStyle.Render("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
+		b.WriteString("\n" + m.help("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
 
 	case screenDownload:
 		fmt.Fprintf(&b, "%s\n\n", titleStyle.Render("Downloading "+m.manga.Title)+dimStyle.Render("  → "+m.root))
@@ -558,10 +574,22 @@ func (m Model) View() string {
 	}
 
 	if m.err != nil {
-		b.WriteString("\n\n" + errStyle.Render("error: "+m.err.Error()))
+		b.WriteString("\n\n" + m.wrap(errStyle).Render("error: "+m.err.Error()))
 	}
 	return lipgloss.NewStyle().Padding(1, 2).Render(b.String()) + "\n"
 }
+
+// wrap returns style limited to the space inside the view's padding, so long
+// lines wrap instead of running off a narrow terminal.
+func (m Model) wrap(style lipgloss.Style) lipgloss.Style {
+	if m.width > 4 {
+		return style.Width(m.width - 4)
+	}
+	return style
+}
+
+// help renders a key hint line, wrapped to the terminal width.
+func (m Model) help(s string) string { return m.wrap(dimStyle).Render(s) }
 
 func row(active bool, prefix, text string) string {
 	if active {

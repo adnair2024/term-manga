@@ -1,10 +1,14 @@
 package tui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/ashwinnair/term-manga/internal/source"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 // After the last chapter downloads in merge mode, qIdx == len(queue) while the
@@ -39,5 +43,94 @@ func TestRecentLogTrims(t *testing.T) {
 	}
 	if !strings.Contains(m.recentLog(), "90 earlier") {
 		t.Fatal("missing hidden-count note")
+	}
+}
+
+func chapterModel(t *testing.T, n int) Model {
+	t.Helper()
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.screen = screenChapters
+	m.selected = map[int]bool{}
+	for i := 1; i <= n; i++ {
+		m.chapters = append(m.chapters, source.Chapter{ID: strconv.Itoa(i), Number: strconv.Itoa(i)})
+	}
+	return m
+}
+
+func press(m Model, keys ...string) Model {
+	for _, k := range keys {
+		var msg tea.KeyMsg
+		if k == " " {
+			msg = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
+		} else {
+			msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+		}
+		next, _ := m.Update(msg)
+		m = next.(Model)
+	}
+	return m
+}
+
+// Deselecting a chapter used to leave a false entry in the map, so the header
+// still counted it and "a" thought everything was selected.
+func TestDeselectUpdatesCount(t *testing.T) {
+	m := press(chapterModel(t, 3), " ", " ")
+	if len(m.selected) != 0 {
+		t.Fatalf("%d selected after toggling twice, want 0", len(m.selected))
+	}
+	if v := m.View(); !strings.Contains(v, "0 selected") {
+		t.Fatalf("header should say 0 selected:\n%s", v)
+	}
+	m = press(m, "a")
+	if len(m.selected) != 3 {
+		t.Fatalf("a selected %d chapters, want 3", len(m.selected))
+	}
+}
+
+// Going back from a chapter list lands on the series that was opened.
+func TestBackKeepsResultPosition(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.screen = screenResults
+	m.results = []source.Manga{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	m = press(m, "j", "j")
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(Model)
+	if m.manga.ID != "c" {
+		t.Fatalf("opened %q, want c", m.manga.ID)
+	}
+	// Pretend the chapters loaded and the user scrolled down the list.
+	m.loading, m.screen, m.cursor = false, screenChapters, 7
+	m = press(m, "q")
+	if m.screen != screenResults || m.cursor != 2 {
+		t.Fatalf("back to screen %d cursor %d, want results cursor 2", m.screen, m.cursor)
+	}
+}
+
+// The chapter screen's key hints are long; on a narrow terminal they must wrap
+// instead of running past the edge.
+func TestHelpWrapsToWidth(t *testing.T) {
+	m := chapterModel(t, 3)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 30})
+	m = next.(Model)
+	for _, line := range strings.Split(m.View(), "\n") {
+		if w := lipgloss.Width(line); w > 50 {
+			t.Fatalf("line is %d cells wide on a 50-cell terminal: %q", w, line)
+		}
+	}
+}
+
+func TestJumpToEnds(t *testing.T) {
+	m := press(chapterModel(t, 40), "G")
+	if m.cursor != 39 {
+		t.Fatalf("G moved to %d, want 39", m.cursor)
+	}
+	if m = press(m, "g"); m.cursor != 0 {
+		t.Fatalf("g moved to %d, want 0", m.cursor)
 	}
 }

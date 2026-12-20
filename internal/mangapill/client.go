@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 const baseURL = "https://mangapill.com"

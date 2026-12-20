@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 // Profile is the KCC device profile (Kindle Paperwhite 5, 1236x1648).

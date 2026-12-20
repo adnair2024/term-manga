@@ -129,7 +129,7 @@ func CBZ(ctx context.Context, dest string, pageURLs []string, referer string, pr
 		}
 		// Images are already compressed; store them as-is, zero-padded for page order.
 		w, err := zw.CreateHeader(&zip.FileHeader{
-			Name:   fmt.Sprintf("%04d%s", i+1, pageExt(u)),
+			Name:   fmt.Sprintf("%04d%s", i+1, pageExt(u, r.data)),
 			Method: zip.Store,
 		})
 		if err != nil {
@@ -176,10 +176,18 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 			if resp.StatusCode == http.StatusOK {
 				data, rerr := io.ReadAll(resp.Body)
 				resp.Body.Close()
-				if rerr == nil {
+				switch {
+				case rerr != nil:
+					err = rerr
+				case len(data) == 0:
+					err = fmt.Errorf("empty page")
+				case strings.HasPrefix(http.DetectContentType(data), "text/html"):
+					// Image CDNs answer blocked or expired links with a 200
+					// HTML page; saving it would put a broken page in the .cbz.
+					err = fmt.Errorf("got an HTML page instead of an image")
+				default:
 					return data, nil
 				}
-				err = rerr
 			} else {
 				resp.Body.Close()
 				err = fmt.Errorf("%s", resp.Status)
@@ -196,9 +204,24 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 }
 
 // pageExt returns the file extension of a page URL, ignoring any query string.
-func pageExt(u string) string {
-	if p, err := url.Parse(u); err == nil {
-		return path.Ext(p.Path)
+// If the URL has none, it is guessed from the image data, because KCC skips
+// files without an image extension.
+func pageExt(u string, data []byte) string {
+	p := u
+	if pu, err := url.Parse(u); err == nil {
+		p = pu.Path
 	}
-	return path.Ext(u)
+	if ext := path.Ext(p); ext != "" {
+		return ext
+	}
+	switch http.DetectContentType(data) {
+	case "image/png":
+		return ".png"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".jpg"
+	}
 }
