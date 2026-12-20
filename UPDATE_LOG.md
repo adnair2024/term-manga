@@ -1,5 +1,21 @@
 # Update Log
 
+## 2026-12-20
+
+### Fixes
+- The module path is now `github.com/adnair2024/term-manga`, so `go install github.com/adnair2024/term-manga/cmd/mangapipeline@latest` works. It was `github.com/ashwinnair/...`, which doesn't exist.
+- Deselecting a chapter with `space` no longer counts it as selected. The header count was off, and `a` could clear the list instead of selecting everything.
+- A page that comes back as an HTML page (a blocked or expired image link) or an empty body now fails and is retried instead of being saved into the `.cbz`.
+- Pages whose URL has no file extension get one from the image data, so KCC doesn't skip them.
+- Going back from a chapter list returns to the series you opened, not the top of the results.
+- Key hints and error messages wrap to the terminal width instead of running off narrow terminals. The search placeholder names both sources.
+
+### Chapter and result lists
+- `g`/`home` and `G`/`end` jump to the first or last row.
+
+### Development
+- GitHub Actions CI runs gofmt, `go vet`, `go test -race` and a build on every push and pull request.
+
 ## 2026-10-23
 
 ### Faster downloads
