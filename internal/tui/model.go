@@ -105,7 +105,7 @@ func New() (Model, error) {
 		return Model{}, err
 	}
 	ti := textinput.New()
-	ti.Placeholder = "search MangaDex..."
+	ti.Placeholder = "search MangaDex and Mangapill..."
 	ti.Focus()
 	ti.CharLimit = 100
 	ti.Width = 40
@@ -503,7 +503,7 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString(m.spin.View() + " searching...\n")
 		}
-		b.WriteString(dimStyle.Render("enter search • esc quit"))
+		b.WriteString(m.help("enter search • esc quit"))
 
 	case screenResults:
 		b.WriteString(fmt.Sprintf("Results (%d)\n\n", len(m.results)))
@@ -519,7 +519,7 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString("\n" + m.spin.View() + " loading chapters...\n")
 		}
-		b.WriteString("\n" + dimStyle.Render("↑/↓ move • enter chapters • esc back"))
+		b.WriteString("\n" + m.help("↑/↓ move • enter chapters • esc back"))
 
 	case screenChapters:
 		b.WriteString(fmt.Sprintf("%s — %d chapters, %d selected\n\n", m.manga.Title, len(m.chapters), len(m.selected)))
@@ -539,7 +539,7 @@ func (m Model) View() string {
 			}
 			b.WriteString(row(i == m.cursor, mark, line))
 		}
-		b.WriteString("\n" + dimStyle.Render("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
+		b.WriteString("\n" + m.help("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
 
 	case screenDownload:
 		fmt.Fprintf(&b, "%s\n\n", titleStyle.Render("Downloading "+m.manga.Title)+dimStyle.Render("  → "+m.root))
@@ -566,10 +566,22 @@ func (m Model) View() string {
 	}
 
 	if m.err != nil {
-		b.WriteString("\n\n" + errStyle.Render("error: "+m.err.Error()))
+		b.WriteString("\n\n" + m.wrap(errStyle).Render("error: "+m.err.Error()))
 	}
 	return lipgloss.NewStyle().Padding(1, 2).Render(b.String()) + "\n"
 }
+
+// wrap returns style limited to the space inside the view's padding, so long
+// lines wrap instead of running off a narrow terminal.
+func (m Model) wrap(style lipgloss.Style) lipgloss.Style {
+	if m.width > 4 {
+		return style.Width(m.width - 4)
+	}
+	return style
+}
+
+// help renders a key hint line, wrapped to the terminal width.
+func (m Model) help(s string) string { return m.wrap(dimStyle).Render(s) }
 
 func row(active bool, prefix, text string) string {
 	if active {

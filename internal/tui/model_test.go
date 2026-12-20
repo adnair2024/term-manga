@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/adnair2024/term-manga/internal/source"
 )
@@ -108,5 +109,18 @@ func TestBackKeepsResultPosition(t *testing.T) {
 	m = press(m, "q")
 	if m.screen != screenResults || m.cursor != 2 {
 		t.Fatalf("back to screen %d cursor %d, want results cursor 2", m.screen, m.cursor)
+	}
+}
+
+// The chapter screen's key hints are long; on a narrow terminal they must wrap
+// instead of running past the edge.
+func TestHelpWrapsToWidth(t *testing.T) {
+	m := chapterModel(t, 3)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 30})
+	m = next.(Model)
+	for _, line := range strings.Split(m.View(), "\n") {
+		if w := lipgloss.Width(line); w > 50 {
+			t.Fatalf("line is %d cells wide on a 50-cell terminal: %q", w, line)
+		}
 	}
 }
