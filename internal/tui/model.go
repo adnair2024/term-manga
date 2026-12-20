@@ -72,9 +72,10 @@ type Model struct {
 	width   int
 	height  int
 
-	results []source.Manga
-	cursor  int
-	manga   source.Manga
+	results   []source.Manga
+	cursor    int
+	resultIdx int // results row the chapter list was opened from
+	manga     source.Manga
 
 	chapters []source.Chapter
 	selected map[int]bool
@@ -265,7 +266,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "down", "j":
 			m.cursor = min(len(m.results)-1, m.cursor+1)
 		case "enter":
-			m.manga = m.results[m.cursor]
+			m.manga, m.resultIdx = m.results[m.cursor], m.cursor
 			m.loading, m.err = true, nil
 			return m, m.chaptersCmd(m.manga)
 		case "esc", "q":
@@ -324,7 +325,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			dl := m.downloadCmd()
 			return m, dl
 		case "esc", "q":
-			m.screen, m.cursor, m.err = screenResults, 0, nil
+			// Return to the series that was opened, not the top of the list.
+			m.screen, m.cursor, m.err = screenResults, m.resultIdx, nil
 		}
 
 	case screenDownload:

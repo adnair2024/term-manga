@@ -88,3 +88,25 @@ func TestDeselectUpdatesCount(t *testing.T) {
 		t.Fatalf("a selected %d chapters, want 3", len(m.selected))
 	}
 }
+
+// Going back from a chapter list lands on the series that was opened.
+func TestBackKeepsResultPosition(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.screen = screenResults
+	m.results = []source.Manga{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	m = press(m, "j", "j")
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(Model)
+	if m.manga.ID != "c" {
+		t.Fatalf("opened %q, want c", m.manga.ID)
+	}
+	// Pretend the chapters loaded and the user scrolled down the list.
+	m.loading, m.screen, m.cursor = false, screenChapters, 7
+	m = press(m, "q")
+	if m.screen != screenResults || m.cursor != 2 {
+		t.Fatalf("back to screen %d cursor %d, want results cursor 2", m.screen, m.cursor)
+	}
+}
