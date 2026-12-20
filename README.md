@@ -29,7 +29,10 @@ Download-only use needs none of the external tools. They are checked when you pr
 ## Build and run
 
 ```bash
-# run directly
+# install the latest version into $(go env GOPATH)/bin
+go install github.com/adnair2024/term-manga/cmd/mangapipeline@latest
+
+# or run from a clone
 go run ./cmd/mangapipeline
 
 # or build a binary

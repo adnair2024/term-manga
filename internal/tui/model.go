@@ -16,11 +16,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ashwinnair/term-manga/internal/download"
-	"github.com/ashwinnair/term-manga/internal/mangadex"
-	"github.com/ashwinnair/term-manga/internal/mangapill"
-	"github.com/ashwinnair/term-manga/internal/pipeline"
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/download"
+	"github.com/adnair2024/term-manga/internal/mangadex"
+	"github.com/adnair2024/term-manga/internal/mangapill"
+	"github.com/adnair2024/term-manga/internal/pipeline"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 type screen int

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 func TestGroupVolumes(t *testing.T) {

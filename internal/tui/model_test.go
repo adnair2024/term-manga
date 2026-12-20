@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ashwinnair/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/source"
 )
 
 // After the last chapter downloads in merge mode, qIdx == len(queue) while the

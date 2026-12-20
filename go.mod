@@ -1,4 +1,4 @@
-module github.com/ashwinnair/term-manga
+module github.com/adnair2024/term-manga
 
 go 1.27.3
 
