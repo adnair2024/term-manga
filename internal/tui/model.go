@@ -265,6 +265,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-1)
 		case "down", "j":
 			m.cursor = min(len(m.results)-1, m.cursor+1)
+		case "home", "g":
+			m.cursor = 0
+		case "end", "G":
+			m.cursor = len(m.results) - 1
 		case "enter":
 			m.manga, m.resultIdx = m.results[m.cursor], m.cursor
 			m.loading, m.err = true, nil
@@ -283,6 +287,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-10)
 		case "pgdown":
 			m.cursor = min(len(m.chapters)-1, m.cursor+10)
+		case "home", "g":
+			m.cursor = 0
+		case "end", "G":
+			m.cursor = len(m.chapters) - 1
 		case " ":
 			// Delete rather than store false, so len(m.selected) stays the
 			// number of selected chapters (the header and "a" rely on it).

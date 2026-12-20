@@ -124,3 +124,13 @@ func TestHelpWrapsToWidth(t *testing.T) {
 		}
 	}
 }
+
+func TestJumpToEnds(t *testing.T) {
+	m := press(chapterModel(t, 40), "G")
+	if m.cursor != 39 {
+		t.Fatalf("G moved to %d, want 39", m.cursor)
+	}
+	if m = press(m, "g"); m.cursor != 0 {
+		t.Fatalf("g moved to %d, want 0", m.cursor)
+	}
+}
