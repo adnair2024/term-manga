@@ -283,7 +283,13 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "pgdown":
 			m.cursor = min(len(m.chapters)-1, m.cursor+10)
 		case " ":
-			m.selected[m.cursor] = !m.selected[m.cursor]
+			// Delete rather than store false, so len(m.selected) stays the
+			// number of selected chapters (the header and "a" rely on it).
+			if m.selected[m.cursor] {
+				delete(m.selected, m.cursor)
+			} else {
+				m.selected[m.cursor] = true
+			}
 		case "f": // select from the cursor to the last chapter
 			for i := m.cursor; i < len(m.chapters); i++ {
 				m.selected[i] = true
