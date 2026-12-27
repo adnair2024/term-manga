@@ -43,7 +43,10 @@ var (
 
 // Messages.
 type (
-	searchDoneMsg   struct{ manga []source.Manga }
+	searchDoneMsg struct {
+		manga []source.Manga
+		warn  error // a source that failed while others still answered
+	}
 	chaptersDoneMsg struct {
 		chapters []source.Chapter
 		external int
@@ -151,7 +154,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.err = fmt.Errorf("no results")
 			return m, nil
 		}
-		m.screen = screenResults
+		m.screen, m.err = screenResults, msg.warn
 		return m, nil
 
 	case chaptersDoneMsg:
@@ -396,10 +399,15 @@ func (m Model) searchCmd(q string) tea.Cmd {
 			}
 			all = append(all, r.manga...)
 		}
-		if len(all) == 0 && len(errs) > 0 {
-			return errMsg{fmt.Errorf("%s", strings.Join(errs, "; "))}
+		if len(errs) == 0 {
+			return searchDoneMsg{manga: all}
 		}
-		return searchDoneMsg{all}
+		joined := strings.Join(errs, "; ")
+		if len(all) == 0 {
+			return errMsg{fmt.Errorf("%s", joined)}
+		}
+		// Say which source failed, or its series would just look missing.
+		return searchDoneMsg{all, fmt.Errorf("%s (showing results from the other sources)", joined)}
 	}
 }
 

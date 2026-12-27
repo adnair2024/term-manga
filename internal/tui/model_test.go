@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -145,5 +147,42 @@ func TestBackFromDownloadKeepsChapterPosition(t *testing.T) {
 	m = press(m, "q")
 	if m.screen != screenChapters || m.cursor != 25 {
 		t.Fatalf("back to screen %d cursor %d, want chapters cursor 25", m.screen, m.cursor)
+	}
+}
+
+type fakeSource struct {
+	name  string
+	manga []source.Manga
+	err   error
+}
+
+func (f fakeSource) Name() string { return f.name }
+func (f fakeSource) Search(context.Context, string) ([]source.Manga, error) {
+	return f.manga, f.err
+}
+func (f fakeSource) Chapters(context.Context, string) ([]source.Chapter, int, error) {
+	return nil, 0, nil
+}
+func (f fakeSource) PageURLs(context.Context, string) ([]string, error) { return nil, nil }
+func (f fakeSource) Referer() string                                    { return "" }
+
+// When one source is down, its results are missing; the results screen has to
+// say so instead of looking like the series doesn't exist there.
+func TestSearchNamesFailedSource(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.sources = []source.Source{
+		fakeSource{name: "MangaDex", err: errors.New("503 Service Unavailable")},
+		fakeSource{name: "Mangapill", manga: []source.Manga{{ID: "a", Title: "Yotsuba", Source: "Mangapill"}}},
+	}
+	next, _ := m.Update(m.searchCmd("yotsuba")())
+	m = next.(Model)
+	if m.screen != screenResults || len(m.results) != 1 {
+		t.Fatalf("screen %d with %d results, want the Mangapill result", m.screen, len(m.results))
+	}
+	if v := m.View(); !strings.Contains(v, "MangaDex: 503") {
+		t.Fatalf("view doesn't name the failed source:\n%s", v)
 	}
 }
