@@ -209,3 +209,36 @@ func TestLongTitlesStayOnOneLine(t *testing.T) {
 		t.Fatalf("title spans %d lines, want 1", n)
 	}
 }
+
+// esc on a running download cancels the current chapter, and the run ends
+// there instead of moving on to the next chapter or the merge.
+func TestEscStopsRun(t *testing.T) {
+	m := chapterModel(t, 3)
+	m.screen, m.merge = screenDownload, true
+	m.queue = m.chapters
+	cancelled := false
+	m.cancel = func() { cancelled = true }
+	if v := m.View(); !strings.Contains(v, "esc stop") {
+		t.Fatalf("running view has no stop hint:\n%s", v)
+	}
+	m = press(m, "q")
+	if !cancelled || !m.stopping || m.finished {
+		t.Fatalf("cancelled=%v stopping=%v finished=%v after q", cancelled, m.stopping, m.finished)
+	}
+	next, cmd := m.Update(chapterDoneMsg{number: "1", err: context.Canceled})
+	m = next.(Model)
+	if !m.finished || cmd != nil {
+		t.Fatalf("finished=%v cmd=%v, want the run to end with no next step", m.finished, cmd != nil)
+	}
+	if m.nFail != 0 {
+		t.Fatalf("a stopped chapter counted as %d failures", m.nFail)
+	}
+	if v := m.View(); !strings.Contains(v, "Stopped.") || !strings.Contains(v, "stopped at Ch. 1") {
+		t.Fatalf("view doesn't show the stop:\n%s", v)
+	}
+	// Back to the list, and a new run starts clean.
+	m = press(m, "q")
+	if m.screen != screenChapters {
+		t.Fatalf("screen %d, want chapters", m.screen)
+	}
+}

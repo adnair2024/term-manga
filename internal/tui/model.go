@@ -100,6 +100,7 @@ type Model struct {
 	progCh                chan tea.Msg
 	cancel                context.CancelFunc
 	finished              bool
+	stopping              bool // esc was pressed; finish the current step and stop
 }
 
 func New() (Model, error) {
@@ -174,7 +175,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case stageMsg:
-		m.stage = msg.name
+		if !m.stopping {
+			m.stage = msg.name
+		}
 		return m, waitProgress(m.progCh)
 
 	case mergeProgressMsg:
@@ -182,12 +185,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitProgress(m.progCh)
 
 	case pageProgressMsg:
-		m.stage = "downloading"
+		if !m.stopping {
+			m.stage = "downloading"
+		}
 		m.pageDone, m.pageTot = msg.done, msg.total
 		cmd := m.bar.SetPercent(float64(msg.done) / float64(msg.total))
 		return m, tea.Batch(cmd, waitProgress(m.progCh))
 
 	case chapterDoneMsg:
+		if m.stopping {
+			// The chapter was cancelled (or had just finished); end the run
+			// here and skip the merge.
+			if msg.err != nil {
+				m.log = append(m.log, dimStyle.Render("■ stopped at Ch. "+msg.number))
+			} else {
+				m.nOK++
+				m.log = append(m.log, okStyle.Render("✓ Ch. "+msg.number))
+			}
+			m.finished = true
+			return m, nil
+		}
 		if msg.err != nil {
 			m.log = append(m.log, errStyle.Render("✗ Ch. "+msg.number+": "+msg.err.Error()))
 			m.nFail++
@@ -214,7 +231,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, err := range msg.errs {
 			m.log = append(m.log, errStyle.Render("✗ "+err.Error()))
 		}
-		if len(msg.errs) == 0 {
+		switch {
+		case m.stopping:
+			m.log = append(m.log, dimStyle.Render("■ stopped before every volume was merged"))
+		case len(msg.errs) == 0:
 			m.log = append(m.log, okStyle.Render("✓ merged volumes imported to Calibre"))
 		}
 		m.finished = true
@@ -331,7 +351,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 			}
-			m.err = nil
+			m.err, m.stopping = nil, false
 			m.screen, m.qIdx, m.log, m.finished = screenDownload, 0, nil, false
 			dl := m.downloadCmd()
 			return m, dl
@@ -341,6 +361,15 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	case screenDownload:
+		if !m.finished && (key == "esc" || key == "q") && !m.stopping {
+			// Cancel the chapter or volume in progress; its Done message
+			// then ends the run instead of starting the next one.
+			m.stopping, m.stage = true, "stopping"
+			if m.cancel != nil {
+				m.cancel()
+			}
+			return m, nil
+		}
 		if m.finished && (key == "esc" || key == "q" || key == "enter") {
 			// The cursor is untouched while downloading, so keeping it returns
 			// to the chapter the run started from instead of chapter 1.
@@ -433,6 +462,9 @@ func (m *Model) mergeCmd() tea.Cmd {
 		defer cancel()
 		var errs []error
 		for i, v := range vols {
+			if ctx.Err() != nil {
+				break // stopped from the download screen
+			}
 			progCh <- mergeProgressMsg{i, len(vols)}
 			progCh <- stageMsg{"merging " + v.Label}
 			cbzs := make([]string, len(v.Chapters))
@@ -442,6 +474,9 @@ func (m *Model) mergeCmd() tea.Cmd {
 			title := series + " - " + v.Label
 			out := pipeline.MergedPath(filepath.Dir(cbzs[0]), download.SafeName(series), download.SafeName(v.Label))
 			if err := pipeline.ConvertMerged(ctx, cbzs, title, out); err != nil {
+				if ctx.Err() != nil {
+					break // a cancelled KCC run is not a failure
+				}
 				errs = append(errs, fmt.Errorf("%s: %w", v.Label, err))
 				continue
 			}
@@ -566,7 +601,11 @@ func (m Model) View() string {
 		total := len(m.queue)
 		switch {
 		case m.finished:
-			fmt.Fprintf(&b, "%s\n%s\n", m.bar.ViewAs(1), okStyle.Render("Done.")+" "+dimStyle.Render("enter/esc back"))
+			done := okStyle.Render("Done.")
+			if m.stopping {
+				done = dimStyle.Render("Stopped.")
+			}
+			fmt.Fprintf(&b, "%s\n%s\n", m.bar.ViewAs(1), done+" "+dimStyle.Render("enter/esc back"))
 		case m.qIdx >= len(m.queue):
 			// Every chapter is downloaded; the merge/import stage is running.
 			b.WriteString(dimStyle.Render(fmt.Sprintf("Volumes %d/%d", m.mergeDone, m.mergeTotal)) + "\n")
@@ -580,6 +619,9 @@ func (m Model) View() string {
 			if m.stage == "downloading" || m.stage == "" {
 				fmt.Fprintf(&b, "  page %d/%d\n%s", m.pageDone, m.pageTot, m.bar.View())
 			}
+		}
+		if !m.finished && !m.stopping {
+			b.WriteString("\n\n" + m.help("esc stop • ctrl+c quit"))
 		}
 	}
 
