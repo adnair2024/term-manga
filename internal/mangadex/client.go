@@ -37,7 +37,8 @@ func (c *Client) Name() string { return "MangaDex" }
 // Referer implements source.Source; MangaDex images need none.
 func (c *Client) Referer() string { return "" }
 
-// maxRetries is how many times a rate-limited (429) request is retried.
+// maxRetries is how many times a rate-limited (429) or gateway-error request
+// is retried.
 const maxRetries = 5
 
 // retryDelay returns how long to wait after a 429. MangaDex sends the time the
@@ -56,6 +57,16 @@ func retryDelay(h http.Header) time.Duration {
 	return min(max(d, 0), 90*time.Second)
 }
 
+// retryable reports whether a response is worth retrying: a rate limit, or a
+// gateway error from MangaDex's frontends, which come and go within seconds.
+func retryable(status int) bool {
+	switch status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
+
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path+"?"+q.Encode(), nil)
@@ -67,8 +78,12 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		if err != nil {
 			return err
 		}
-		if resp.StatusCode == http.StatusTooManyRequests && attempt < maxRetries {
+		if retryable(resp.StatusCode) && attempt < maxRetries {
 			wait := retryDelay(resp.Header)
+			if resp.StatusCode != http.StatusTooManyRequests {
+				// Gateway errors are brief outages; back off a little more each time.
+				wait = time.Duration(attempt+1) * time.Second
+			}
 			resp.Body.Close()
 			select {
 			case <-ctx.Done():
