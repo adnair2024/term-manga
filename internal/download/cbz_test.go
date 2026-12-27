@@ -119,3 +119,15 @@ func TestCBZRejectsHTMLPage(t *testing.T) {
 		t.Fatal("wrote a .cbz from an HTML page")
 	}
 }
+
+// A chapter with no pages must not leave an empty .cbz, because an existing
+// .cbz is treated as downloaded and never fetched again.
+func TestCBZRejectsNoPages(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "x.cbz")
+	if err := CBZ(context.Background(), dest, nil, "", nil); err == nil {
+		t.Fatal("expected an error for a chapter with no pages")
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Fatal("wrote an empty .cbz")
+	}
+}

@@ -66,6 +66,10 @@ var httpClient = &http.Client{
 // each page. The archive is written to a temp file and renamed on success, so a
 // failed download never leaves a partial .cbz behind.
 func CBZ(ctx context.Context, dest string, pageURLs []string, referer string, progress func(done, total int)) error {
+	// An empty archive would be saved as a finished chapter and never retried.
+	if len(pageURLs) == 0 {
+		return fmt.Errorf("the source listed no pages for this chapter")
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
