@@ -50,7 +50,7 @@ The app has four screens.
 
 **3. Chapters.** Select what you want, then download.
 
-**4. Download.** Shows progress for each chapter. When the queue finishes, press `enter` or `esc` to go back to the chapter list.
+**4. Download.** Shows progress for each chapter. Press `esc` to stop the run partway; the chapter in progress is cancelled and nothing half-written is kept. When the queue finishes or stops, press `enter` or `esc` to go back to the chapter list, at the chapter you started from.
 
 ### Keys
 
@@ -72,6 +72,8 @@ The app has four screens.
 | Chapters | `c`                | Download, convert each chapter to its own EPUB, and import into Calibre |
 | Chapters | `m`                | Download, merge into one EPUB per volume, and import into Calibre |
 | Chapters | `esc` or `q`       | Back to results                                               |
+| Download | `esc` or `q`       | Stop the run after cancelling the chapter or volume in progress |
+| Download | `enter` or `esc`   | Back to the chapter list once the run has finished or stopped |
 | Any      | `ctrl+c`           | Quit and cancel the running download                          |
 
 If no chapters are selected, `enter`, `c` and `m` act on the chapter under the cursor.
