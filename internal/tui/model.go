@@ -339,7 +339,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case screenDownload:
 		if m.finished && (key == "esc" || key == "q" || key == "enter") {
-			m.queue, m.screen, m.cursor = nil, screenChapters, 0
+			// The cursor is untouched while downloading, so keeping it returns
+			// to the chapter the run started from instead of chapter 1.
+			m.queue, m.screen = nil, screenChapters
 			m.refreshHave()
 		}
 	}

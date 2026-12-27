@@ -134,3 +134,16 @@ func TestJumpToEnds(t *testing.T) {
 		t.Fatalf("g moved to %d, want 0", m.cursor)
 	}
 }
+
+// Leaving a finished download returns to the chapter the run started from, so
+// a long list doesn't snap back to chapter 1.
+func TestBackFromDownloadKeepsChapterPosition(t *testing.T) {
+	m := chapterModel(t, 40)
+	m.cursor = 25
+	m.screen, m.finished = screenDownload, true
+	m.queue = []source.Chapter{m.chapters[25]}
+	m = press(m, "q")
+	if m.screen != screenChapters || m.cursor != 25 {
+		t.Fatalf("back to screen %d cursor %d, want chapters cursor 25", m.screen, m.cursor)
+	}
+}
