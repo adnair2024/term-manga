@@ -532,7 +532,7 @@ func (m Model) View() string {
 			if r.Year > 0 {
 				line += dimStyle.Render(" (" + strconv.Itoa(r.Year) + ")")
 			}
-			b.WriteString(row(i == m.cursor, "", line))
+			b.WriteString(m.row(i == m.cursor, "", line))
 		}
 		if m.loading {
 			b.WriteString("\n" + m.spin.View() + " loading chapters...\n")
@@ -555,7 +555,7 @@ func (m Model) View() string {
 			if c.Title != "" {
 				line += dimStyle.Render(" " + c.Title)
 			}
-			b.WriteString(row(i == m.cursor, mark, line))
+			b.WriteString(m.row(i == m.cursor, mark, line))
 		}
 		b.WriteString("\n" + m.help("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
 
@@ -601,11 +601,17 @@ func (m Model) wrap(style lipgloss.Style) lipgloss.Style {
 // help renders a key hint line, wrapped to the terminal width.
 func (m Model) help(s string) string { return m.wrap(dimStyle).Render(s) }
 
-func row(active bool, prefix, text string) string {
+// row renders one list line. It is cut to the terminal width, because a long
+// chapter title that wrapped would push the list taller than the window.
+func (m Model) row(active bool, prefix, text string) string {
+	line := "  " + prefix + text
 	if active {
-		return cursorStyle.Render("> ") + prefix + text + "\n"
+		line = cursorStyle.Render("> ") + prefix + text
 	}
-	return "  " + prefix + text + "\n"
+	if m.width > 4 {
+		line = lipgloss.NewStyle().MaxWidth(m.width - 4).Render(line)
+	}
+	return line + "\n"
 }
 
 func (m Model) listHeight() int {

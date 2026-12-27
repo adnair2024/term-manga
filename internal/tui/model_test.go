@@ -186,3 +186,26 @@ func TestSearchNamesFailedSource(t *testing.T) {
 		t.Fatalf("view doesn't name the failed source:\n%s", v)
 	}
 }
+
+// A long chapter title must be cut, not wrapped, so each chapter stays on one
+// line and the list fits the window.
+func TestLongTitlesStayOnOneLine(t *testing.T) {
+	m := chapterModel(t, 3)
+	m.chapters[1].Title = strings.Repeat("a very long chapter title ", 10)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 30})
+	m = next.(Model)
+	v := m.View()
+	for _, line := range strings.Split(v, "\n") {
+		if w := lipgloss.Width(line); w > 50 {
+			t.Fatalf("line is %d cells wide on a 50-cell terminal: %q", w, line)
+		}
+	}
+	for _, want := range []string{"Ch. 1", "Ch. 2 a very", "Ch. 3"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("missing %q:\n%s", want, v)
+		}
+	}
+	if n := strings.Count(v, "a very long"); n != 1 {
+		t.Fatalf("title spans %d lines, want 1", n)
+	}
+}
