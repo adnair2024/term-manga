@@ -125,28 +125,41 @@ func (c *Client) Search(ctx context.Context, title string) ([]Manga, error) {
 	}
 	out := make([]Manga, 0, len(res.Data))
 	for _, d := range res.Data {
-		t := d.Attributes.Title["en"]
-		if t == "" {
-			for _, alt := range d.Attributes.AltT {
-				if v := alt["en"]; v != "" {
-					t = v
-					break
-				}
-			}
-		}
-		if t == "" {
-			for _, v := range d.Attributes.Title {
-				t = v
-				break
-			}
-		}
-		m := Manga{ID: d.ID, Title: t, Source: c.Name()}
+		m := Manga{ID: d.ID, Title: pickTitle(d.Attributes.Title, d.Attributes.AltT), Source: c.Name()}
 		if d.Attributes.Year != nil {
 			m.Year = *d.Attributes.Year
 		}
 		out = append(out, m)
 	}
 	return out, nil
+}
+
+// pickTitle chooses the name to show for a series: English, then an English
+// alternative, then romanized Japanese, Korean or Chinese, then whatever is
+// left in a fixed order. Go map order is random, so picking "the first" entry
+// could change the title, and the download folder, between runs.
+func pickTitle(title map[string]string, alts []map[string]string) string {
+	for _, lang := range []string{"en", "ja-ro", "ko-ro", "zh-ro"} {
+		if t := title[lang]; t != "" {
+			return t
+		}
+		for _, alt := range alts {
+			if t := alt[lang]; t != "" {
+				return t
+			}
+		}
+	}
+	keys := make([]string, 0, len(title))
+	for k := range title {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if title[k] != "" {
+			return title[k]
+		}
+	}
+	return "untitled"
 }
 
 // Chapters returns all English chapters for a manga, sorted by chapter number,
