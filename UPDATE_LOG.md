@@ -1,5 +1,18 @@
 # Update Log
 
+## 2026-12-26
+
+### Download screen
+- `esc` (or `q`) stops a running download or merge. The chapter or volume in progress is cancelled, the run ends there, and it isn't counted as a failure.
+- Going back from a finished download returns to the chapter the run started from, not chapter 1.
+
+### Fixes
+- A chapter that a source lists with no pages fails instead of being saved as an empty `.cbz`, which was then treated as downloaded and never fetched again.
+- When `kcc-c2e` fails or is cancelled while converting a single chapter, the half-written EPUB is deleted. Before, the next run reused it and imported it into Calibre.
+- MangaDex requests that get a 502, 503 or 504 are retried with a short backoff, like rate-limited requests already were. Other errors, such as 404, still fail at once.
+- If one source fails but another returns results, the results screen names the failed source and its error, so its series don't just look missing.
+- Long chapter and series titles are cut to the terminal width, so a list row never wraps and pushes the list taller than the window.
+
 ## 2026-12-20
 
 ### Fixes

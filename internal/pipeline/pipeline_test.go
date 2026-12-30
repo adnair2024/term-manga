@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/adnair2024/term-manga/internal/source"
@@ -60,5 +61,32 @@ func TestConvertMergedRejectsOversizedExisting(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Fatal("oversized EPUB was not deleted")
+	}
+}
+
+// fakeTool puts an executable shell script named name first on $PATH.
+func fakeTool(t *testing.T, name, script string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// When kcc-c2e fails after starting to write, the partial EPUB must be removed
+// so the next run converts again instead of reusing it.
+func TestConvertRemovesPartialEpub(t *testing.T) {
+	// Write something to the -o path, then fail.
+	fakeTool(t, "kcc-c2e", `while [ $# -gt 0 ]; do [ "$1" = "-o" ] && echo partial > "$2"; shift; done; exit 1`)
+	cbz := filepath.Join(t.TempDir(), "S - Ch. 1.cbz")
+	if _, err := Convert(context.Background(), cbz, "S - Ch. 1"); err == nil {
+		t.Fatal("expected kcc-c2e error")
+	}
+	if _, err := os.Stat(EpubPath(cbz)); err == nil {
+		t.Fatal("partial EPUB was left behind")
 	}
 }

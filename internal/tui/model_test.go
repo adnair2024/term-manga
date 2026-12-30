@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -132,5 +134,111 @@ func TestJumpToEnds(t *testing.T) {
 	}
 	if m = press(m, "g"); m.cursor != 0 {
 		t.Fatalf("g moved to %d, want 0", m.cursor)
+	}
+}
+
+// Leaving a finished download returns to the chapter the run started from, so
+// a long list doesn't snap back to chapter 1.
+func TestBackFromDownloadKeepsChapterPosition(t *testing.T) {
+	m := chapterModel(t, 40)
+	m.cursor = 25
+	m.screen, m.finished = screenDownload, true
+	m.queue = []source.Chapter{m.chapters[25]}
+	m = press(m, "q")
+	if m.screen != screenChapters || m.cursor != 25 {
+		t.Fatalf("back to screen %d cursor %d, want chapters cursor 25", m.screen, m.cursor)
+	}
+}
+
+type fakeSource struct {
+	name  string
+	manga []source.Manga
+	err   error
+}
+
+func (f fakeSource) Name() string { return f.name }
+func (f fakeSource) Search(context.Context, string) ([]source.Manga, error) {
+	return f.manga, f.err
+}
+func (f fakeSource) Chapters(context.Context, string) ([]source.Chapter, int, error) {
+	return nil, 0, nil
+}
+func (f fakeSource) PageURLs(context.Context, string) ([]string, error) { return nil, nil }
+func (f fakeSource) Referer() string                                    { return "" }
+
+// When one source is down, its results are missing; the results screen has to
+// say so instead of looking like the series doesn't exist there.
+func TestSearchNamesFailedSource(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.sources = []source.Source{
+		fakeSource{name: "MangaDex", err: errors.New("503 Service Unavailable")},
+		fakeSource{name: "Mangapill", manga: []source.Manga{{ID: "a", Title: "Yotsuba", Source: "Mangapill"}}},
+	}
+	next, _ := m.Update(m.searchCmd("yotsuba")())
+	m = next.(Model)
+	if m.screen != screenResults || len(m.results) != 1 {
+		t.Fatalf("screen %d with %d results, want the Mangapill result", m.screen, len(m.results))
+	}
+	if v := m.View(); !strings.Contains(v, "MangaDex: 503") {
+		t.Fatalf("view doesn't name the failed source:\n%s", v)
+	}
+}
+
+// A long chapter title must be cut, not wrapped, so each chapter stays on one
+// line and the list fits the window.
+func TestLongTitlesStayOnOneLine(t *testing.T) {
+	m := chapterModel(t, 3)
+	m.chapters[1].Title = strings.Repeat("a very long chapter title ", 10)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 30})
+	m = next.(Model)
+	v := m.View()
+	for _, line := range strings.Split(v, "\n") {
+		if w := lipgloss.Width(line); w > 50 {
+			t.Fatalf("line is %d cells wide on a 50-cell terminal: %q", w, line)
+		}
+	}
+	for _, want := range []string{"Ch. 1", "Ch. 2 a very", "Ch. 3"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("missing %q:\n%s", want, v)
+		}
+	}
+	if n := strings.Count(v, "a very long"); n != 1 {
+		t.Fatalf("title spans %d lines, want 1", n)
+	}
+}
+
+// esc on a running download cancels the current chapter, and the run ends
+// there instead of moving on to the next chapter or the merge.
+func TestEscStopsRun(t *testing.T) {
+	m := chapterModel(t, 3)
+	m.screen, m.merge = screenDownload, true
+	m.queue = m.chapters
+	cancelled := false
+	m.cancel = func() { cancelled = true }
+	if v := m.View(); !strings.Contains(v, "esc stop") {
+		t.Fatalf("running view has no stop hint:\n%s", v)
+	}
+	m = press(m, "q")
+	if !cancelled || !m.stopping || m.finished {
+		t.Fatalf("cancelled=%v stopping=%v finished=%v after q", cancelled, m.stopping, m.finished)
+	}
+	next, cmd := m.Update(chapterDoneMsg{number: "1", err: context.Canceled})
+	m = next.(Model)
+	if !m.finished || cmd != nil {
+		t.Fatalf("finished=%v cmd=%v, want the run to end with no next step", m.finished, cmd != nil)
+	}
+	if m.nFail != 0 {
+		t.Fatalf("a stopped chapter counted as %d failures", m.nFail)
+	}
+	if v := m.View(); !strings.Contains(v, "Stopped.") || !strings.Contains(v, "stopped at Ch. 1") {
+		t.Fatalf("view doesn't show the stop:\n%s", v)
+	}
+	// Back to the list, and a new run starts clean.
+	m = press(m, "q")
+	if m.screen != screenChapters {
+		t.Fatalf("screen %d, want chapters", m.screen)
 	}
 }

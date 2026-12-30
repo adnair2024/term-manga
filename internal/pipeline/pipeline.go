@@ -51,6 +51,9 @@ func Convert(ctx context.Context, cbz, title string) (string, error) {
 		"-p", Profile, "-m", "-c", "2", "-f", "EPUB", "--nokepub",
 		"-t", title, "-o", out, cbz)
 	if b, err := cmd.CombinedOutput(); err != nil {
+		// A failed or cancelled run can leave a half-written EPUB, which the
+		// next run would reuse and import as if it were finished.
+		os.Remove(out)
 		return "", fmt.Errorf("kcc-c2e: %w: %s", err, tail(b))
 	}
 	if _, err := os.Stat(out); err != nil {
