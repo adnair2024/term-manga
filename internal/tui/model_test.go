@@ -242,3 +242,45 @@ func TestEscStopsRun(t *testing.T) {
 		t.Fatalf("screen %d, want chapters", m.screen)
 	}
 }
+
+func typeKeys(m Model, keys ...tea.KeyMsg) Model {
+	for _, k := range keys {
+		next, _ := m.Update(k)
+		m = next.(Model)
+	}
+	return m
+}
+
+// Typing a chapter number and pressing enter moves to it instead of starting
+// a download.
+func TestTypeChapterNumberToJump(t *testing.T) {
+	m := chapterModel(t, 300)
+	m.chapters[149].Number = "149.5" // between 149 and 151; 150 is missing
+	m = press(m, "1", "5", "0")
+	if v := m.View(); !strings.Contains(v, "go to Ch. 150") {
+		t.Fatalf("typed number not shown:\n%s", v)
+	}
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.screen != screenChapters || len(m.queue) != 0 {
+		t.Fatal("enter started a download while a number was typed")
+	}
+	if got := m.chapters[m.cursor].Number; got != "151" {
+		t.Fatalf("jumped to Ch. %s, want 151 (first at or after 150)", got)
+	}
+	// Backspace edits; esc cancels without leaving the list.
+	m = press(m, "2", "9")
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyBackspace})
+	if m.jump != "2" {
+		t.Fatalf("after backspace jump = %q, want 2", m.jump)
+	}
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.jump != "" || m.screen != screenChapters {
+		t.Fatalf("esc left jump %q on screen %d", m.jump, m.screen)
+	}
+	// Past the last chapter lands on the last one.
+	m = press(m, "9", "9", "9")
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.cursor != 299 {
+		t.Fatalf("cursor %d, want the last chapter", m.cursor)
+	}
+}
