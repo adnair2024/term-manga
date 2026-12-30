@@ -284,3 +284,28 @@ func TestTypeChapterNumberToJump(t *testing.T) {
 		t.Fatalf("cursor %d, want the last chapter", m.cursor)
 	}
 }
+
+// Searching both sources can return 50 results, so the results list pages
+// like the chapter list does.
+func TestResultsPageKeys(t *testing.T) {
+	m, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.screen = screenResults
+	for i := 0; i < 15; i++ {
+		m.results = append(m.results, source.Manga{ID: strconv.Itoa(i)})
+	}
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyPgDown})
+	if m.cursor != 10 {
+		t.Fatalf("pgdn moved to %d, want 10", m.cursor)
+	}
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyPgDown})
+	if m.cursor != 14 {
+		t.Fatalf("pgdn moved to %d, want the last result", m.cursor)
+	}
+	m = typeKeys(m, tea.KeyMsg{Type: tea.KeyPgUp}, tea.KeyMsg{Type: tea.KeyPgUp})
+	if m.cursor != 0 {
+		t.Fatalf("pgup moved to %d, want 0", m.cursor)
+	}
+}

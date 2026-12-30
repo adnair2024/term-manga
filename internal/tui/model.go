@@ -289,6 +289,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-1)
 		case "down", "j":
 			m.cursor = min(len(m.results)-1, m.cursor+1)
+		case "pgup":
+			m.cursor = max(0, m.cursor-10)
+		case "pgdown":
+			m.cursor = min(len(m.results)-1, m.cursor+10)
 		case "home", "g":
 			m.cursor = 0
 		case "end", "G":
@@ -612,7 +616,7 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString("\n" + m.spin.View() + " loading chapters...\n")
 		}
-		b.WriteString("\n" + m.help("↑/↓ move • enter chapters • esc back"))
+		b.WriteString("\n" + m.help("↑/↓ move • pgup/pgdn page • enter chapters • esc back"))
 
 	case screenChapters:
 		b.WriteString(fmt.Sprintf("%s — %d chapters, %d selected", m.manga.Title, len(m.chapters), len(m.selected)))
