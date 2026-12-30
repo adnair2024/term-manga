@@ -195,6 +195,10 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 			} else {
 				resp.Body.Close()
 				err = fmt.Errorf("%s", resp.Status)
+				if permanent(resp.StatusCode) {
+					// Asking again gets the same answer; fail the chapter now.
+					return nil, err
+				}
 			}
 		}
 		lastErr = err
@@ -205,6 +209,16 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 		}
 	}
 	return nil, lastErr
+}
+
+// permanent reports whether an HTTP status means the page will never load,
+// so retrying it only adds delay.
+func permanent(status int) bool {
+	switch status {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone:
+		return true
+	}
+	return false
 }
 
 // pageExt returns the file extension of a page URL, ignoring any query string.
