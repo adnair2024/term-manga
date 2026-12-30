@@ -1,5 +1,20 @@
 # Update Log
 
+## 2026-12-29 (0.3.0)
+
+### Getting around
+- On the chapter list, type a chapter number and press `enter` to jump to it, or to the next chapter after it if that number is missing. `backspace` edits the number and `esc` cancels it. While a number is typed, `enter` jumps instead of downloading.
+- `pgup`/`pgdn` move 10 rows on the search results too.
+
+### Setup
+- `MANGA_DIR` sets the download folder (default `~/Manga`). A leading `~/` is expanded.
+- `mangapipeline -version` prints the version and `-h` lists the flags and `MANGA_DIR`. A stray argument such as a title gets a clear error instead of being ignored.
+- MangaDex requests and page downloads send `mangapipeline/0.3.0` as the User-Agent, from one version constant (`internal/version`).
+
+### Fixes
+- A page that answers 403, 404 or 410 fails the chapter at once instead of being retried three times with backoff first.
+- A MangaDex series with no English title shows its romanized name (`ja-ro`, `ko-ro`, `zh-ro`) instead of a random one of its titles. The pick used Go's random map order, so it could change between searches and send downloads to a different folder.
+
 ## 2026-12-26
 
 ### Download screen

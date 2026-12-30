@@ -38,6 +38,9 @@ go run ./cmd/mangapipeline
 # or build a binary
 go build -o bin/mangapipeline ./cmd/mangapipeline
 ./bin/mangapipeline
+
+# print the version
+mangapipeline -version
 ```
 
 ## Usage
@@ -59,12 +62,14 @@ The app has four screens.
 | Search   | `enter`            | Search                                                        |
 | Search   | `esc`              | Quit                                                          |
 | Results  | `↑`/`↓` or `k`/`j` | Move                                                          |
+| Results  | `pgup`/`pgdn`      | Move 10 results                                               |
 | Results  | `g`/`G` or `home`/`end` | Jump to the first or last result                         |
 | Results  | `enter`            | Open chapter list                                             |
 | Results  | `esc` or `q`       | Back to search                                                |
 | Chapters | `↑`/`↓` or `k`/`j` | Move                                                          |
 | Chapters | `pgup`/`pgdn`      | Move 10 chapters                                              |
 | Chapters | `g`/`G` or `home`/`end` | Jump to the first or last chapter                        |
+| Chapters | `0`-`9` then `enter` | Go to that chapter, or the next one after it (`esc` cancels) |
 | Chapters | `space`            | Select or deselect a chapter                                  |
 | Chapters | `f`                | Select the chapter under the cursor and every chapter after it |
 | Chapters | `a`                | Select all, or clear the selection if all are selected        |
@@ -102,7 +107,7 @@ In the chapter list, a green `✓` after a chapter means its `.cbz` is already i
 
 ## Where files go
 
-Downloads are kept in `~/Manga`, in one folder per series:
+Downloads are kept in `~/Manga`, in one folder per series. Set `MANGA_DIR` to use another folder, for example `MANGA_DIR=~/Books/Manga mangapipeline` (in fish, `set -x MANGA_DIR ~/Books/Manga` first):
 
 ```
 ~/Manga/
