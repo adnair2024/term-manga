@@ -153,3 +153,20 @@ func TestCBZDoesNotRetryNotFound(t *testing.T) {
 		t.Fatalf("took %v, want no retry delay", d)
 	}
 }
+
+func TestRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cases := []struct{ env, want string }{
+		{"", filepath.Join(home, "Manga")},
+		{"/srv/manga", "/srv/manga"},
+		{"~/Books/Manga", filepath.Join(home, "Books", "Manga")},
+	}
+	for _, c := range cases {
+		t.Setenv("MANGA_DIR", c.env)
+		got, err := Root()
+		if err != nil || got != c.want {
+			t.Errorf("MANGA_DIR=%q: got %q, %v; want %q", c.env, got, err, c.want)
+		}
+	}
+}

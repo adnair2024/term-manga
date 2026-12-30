@@ -28,8 +28,18 @@ func SafeName(s string) string {
 	return s
 }
 
-// Root returns ~/Manga.
+// Root returns the download folder: $MANGA_DIR if set, otherwise ~/Manga.
 func Root() (string, error) {
+	if dir := os.Getenv("MANGA_DIR"); dir != "" {
+		if strings.HasPrefix(dir, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+			dir = filepath.Join(home, dir[2:])
+		}
+		return filepath.Abs(dir)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
