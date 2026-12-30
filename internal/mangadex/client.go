@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/adnair2024/term-manga/internal/source"
+	"github.com/adnair2024/term-manga/internal/version"
 )
 
 const baseURL = "https://api.mangadex.org"
@@ -73,7 +74,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		if err != nil {
 			return err
 		}
-		req.Header.Set("User-Agent", "mangapipeline/0.1")
+		req.Header.Set("User-Agent", version.UserAgent)
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
 			return err

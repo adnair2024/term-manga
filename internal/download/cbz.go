@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/adnair2024/term-manga/internal/version"
 )
 
 var unsafeChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
@@ -181,7 +183,7 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "mangapipeline/0.1")
+		req.Header.Set("User-Agent", version.UserAgent)
 		if referer != "" {
 			req.Header.Set("Referer", referer)
 		}
