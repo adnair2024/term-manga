@@ -82,6 +82,7 @@ type Model struct {
 
 	chapters []source.Chapter
 	selected map[int]bool
+	jump     string          // chapter number being typed to jump to
 	have     map[string]bool // chapter number -> .cbz already on disk
 
 	// download state
@@ -288,6 +289,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.cursor = max(0, m.cursor-1)
 		case "down", "j":
 			m.cursor = min(len(m.results)-1, m.cursor+1)
+		case "pgup":
+			m.cursor = max(0, m.cursor-10)
+		case "pgdown":
+			m.cursor = min(len(m.results)-1, m.cursor+10)
 		case "home", "g":
 			m.cursor = 0
 		case "end", "G":
@@ -301,6 +306,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	case screenChapters:
+		if m.typeJump(key) {
+			return m, nil
+		}
 		switch key {
 		case "up", "k":
 			m.cursor = max(0, m.cursor-1)
@@ -378,6 +386,42 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// typeJump handles typing a chapter number on the chapter screen. Digits and
+// "." build the number, backspace edits it, enter moves the cursor to the
+// first chapter at or after it, and esc cancels. It reports whether the key
+// was used, so enter and esc only download or go back when nothing is typed.
+func (m *Model) typeJump(key string) bool {
+	switch {
+	case len(key) == 1 && (key[0] >= '0' && key[0] <= '9' || key == "." && m.jump != ""):
+		if len(m.jump) < 8 {
+			m.jump += key
+		}
+		return true
+	case m.jump == "":
+		return false
+	case key == "backspace":
+		m.jump = m.jump[:len(m.jump)-1]
+	case key == "esc":
+		m.jump = ""
+	case key == "enter":
+		if want, err := strconv.ParseFloat(m.jump, 64); err == nil {
+			m.cursor = len(m.chapters) - 1
+			for i, c := range m.chapters {
+				if n, err := strconv.ParseFloat(c.Number, 64); err == nil && n >= want {
+					m.cursor = i
+					break
+				}
+			}
+		}
+		m.jump = ""
+	default:
+		// Any other key drops the number and does its usual job.
+		m.jump = ""
+		return false
+	}
+	return true
 }
 
 // refreshHave records which chapters of the current series are already
@@ -572,10 +616,14 @@ func (m Model) View() string {
 		if m.loading {
 			b.WriteString("\n" + m.spin.View() + " loading chapters...\n")
 		}
-		b.WriteString("\n" + m.help("↑/↓ move • enter chapters • esc back"))
+		b.WriteString("\n" + m.help("↑/↓ move • pgup/pgdn page • enter chapters • esc back"))
 
 	case screenChapters:
-		b.WriteString(fmt.Sprintf("%s — %d chapters, %d selected\n\n", m.manga.Title, len(m.chapters), len(m.selected)))
+		b.WriteString(fmt.Sprintf("%s — %d chapters, %d selected", m.manga.Title, len(m.chapters), len(m.selected)))
+		if m.jump != "" {
+			b.WriteString(cursorStyle.Render("  go to Ch. "+m.jump) + dimStyle.Render(" (enter jump • esc cancel)"))
+		}
+		b.WriteString("\n\n")
 		start, end := window(m.cursor, len(m.chapters), m.listHeight())
 		for i := start; i < end; i++ {
 			c := m.chapters[i]
@@ -592,7 +640,7 @@ func (m Model) View() string {
 			}
 			b.WriteString(m.row(i == m.cursor, mark, line))
 		}
-		b.WriteString("\n" + m.help("space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
+		b.WriteString("\n" + m.help("0-9 go to chapter • space toggle • f select from here to end • a all • enter download • c per-chapter convert+Calibre • m merge into volumes+Calibre (cursor chapter if none selected) • esc back"))
 
 	case screenDownload:
 		fmt.Fprintf(&b, "%s\n\n", titleStyle.Render("Downloading "+m.manga.Title)+dimStyle.Render("  → "+m.root))

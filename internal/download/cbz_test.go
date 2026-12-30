@@ -131,3 +131,42 @@ func TestCBZRejectsNoPages(t *testing.T) {
 		t.Fatal("wrote an empty .cbz")
 	}
 }
+
+// A 404 page won't appear on a retry, so it must fail without the backoff
+// delays (1s + 2s) that retries add.
+func TestCBZDoesNotRetryNotFound(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	start := time.Now()
+	err := CBZ(context.Background(), filepath.Join(t.TempDir(), "x.cbz"), []string{srv.URL + "/a.jpg"}, "", nil)
+	if err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("err = %v, want a 404 error", err)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("requested %d times, want 1", n)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("took %v, want no retry delay", d)
+	}
+}
+
+func TestRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cases := []struct{ env, want string }{
+		{"", filepath.Join(home, "Manga")},
+		{"/srv/manga", "/srv/manga"},
+		{"~/Books/Manga", filepath.Join(home, "Books", "Manga")},
+	}
+	for _, c := range cases {
+		t.Setenv("MANGA_DIR", c.env)
+		got, err := Root()
+		if err != nil || got != c.want {
+			t.Errorf("MANGA_DIR=%q: got %q, %v; want %q", c.env, got, err, c.want)
+		}
+	}
+}

@@ -89,3 +89,26 @@ func TestGetDoesNotRetryNotFound(t *testing.T) {
 		t.Fatalf("err=%v calls=%d, want an error after 1 call", err, calls)
 	}
 }
+
+func TestPickTitle(t *testing.T) {
+	cases := []struct {
+		name  string
+		title map[string]string
+		alts  []map[string]string
+		want  string
+	}{
+		{"english", map[string]string{"en": "Frieren", "ja": "葬送のフリーレン"}, nil, "Frieren"},
+		{"english alt", map[string]string{"ja": "x"}, []map[string]string{{"ja-ro": "Sousou no Frieren"}, {"en": "Frieren"}}, "Frieren"},
+		{"romanized over kanji", map[string]string{"ja": "葬送のフリーレン", "ja-ro": "Sousou no Frieren"}, nil, "Sousou no Frieren"},
+		{"romanized alt", map[string]string{"ja": "葬送のフリーレン"}, []map[string]string{{"ja-ro": "Sousou no Frieren"}}, "Sousou no Frieren"},
+		{"fixed order", map[string]string{"zh": "b", "ja": "a"}, nil, "a"},
+		{"nothing", nil, nil, "untitled"},
+	}
+	for _, c := range cases {
+		for i := 0; i < 20; i++ { // map order varies run to run
+			if got := pickTitle(c.title, c.alts); got != c.want {
+				t.Fatalf("%s: got %q, want %q", c.name, got, c.want)
+			}
+		}
+	}
+}

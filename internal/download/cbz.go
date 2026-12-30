@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/adnair2024/term-manga/internal/version"
 )
 
 var unsafeChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
@@ -28,8 +30,18 @@ func SafeName(s string) string {
 	return s
 }
 
-// Root returns ~/Manga.
+// Root returns the download folder: $MANGA_DIR if set, otherwise ~/Manga.
 func Root() (string, error) {
+	if dir := os.Getenv("MANGA_DIR"); dir != "" {
+		if strings.HasPrefix(dir, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+			dir = filepath.Join(home, dir[2:])
+		}
+		return filepath.Abs(dir)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -171,7 +183,7 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "mangapipeline/0.1")
+		req.Header.Set("User-Agent", version.UserAgent)
 		if referer != "" {
 			req.Header.Set("Referer", referer)
 		}
@@ -195,6 +207,10 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 			} else {
 				resp.Body.Close()
 				err = fmt.Errorf("%s", resp.Status)
+				if permanent(resp.StatusCode) {
+					// Asking again gets the same answer; fail the chapter now.
+					return nil, err
+				}
 			}
 		}
 		lastErr = err
@@ -205,6 +221,16 @@ func fetchPage(ctx context.Context, u, referer string) ([]byte, error) {
 		}
 	}
 	return nil, lastErr
+}
+
+// permanent reports whether an HTTP status means the page will never load,
+// so retrying it only adds delay.
+func permanent(status int) bool {
+	switch status {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusGone:
+		return true
+	}
+	return false
 }
 
 // pageExt returns the file extension of a page URL, ignoring any query string.
